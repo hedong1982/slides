@@ -5,7 +5,7 @@ import pkg from './package.json' with { type: 'json' };
 // `PAGES_BASE` lets the GitHub Pages workflow build for /slides/ without
 // committing that path into the repo (local dev stays at /). Mirrors the
 // pattern used by ../sheet/apps/web/vite.config.ts.
-const base = process.env.PAGES_BASE ?? '/';
+const base = process.env.CASUAL_EMBED_BASE ?? process.env.PAGES_BASE ?? '/';
 
 // The engine is consumed from source via the univer-revamp submodule, and its
 // DI (@wendellhu/redi) uses legacy TS decorators + property injection. The old

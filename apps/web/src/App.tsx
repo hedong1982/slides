@@ -31,6 +31,7 @@ import { addRecent } from './storage/recent-files';
 import { type AutosaveRecord, clearAutosave, loadAutosave, saveAutosave } from './storage/autosave';
 import { AutosaveRestoreBanner } from './shell/AutosaveRestoreBanner';
 import { WelcomePage } from './shell/WelcomePage';
+import i18n from './i18n';
 
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -91,6 +92,10 @@ function applyZoom(percent: number) {
 }
 
 export function App() {
+  const hostMode = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('embed') === '1';
+  const hostOrigin = typeof window !== 'undefined' ? window.location.origin : '*';
+  const initialHostTheme = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light';
+  const [hostTheme, setHostTheme] = useState<'light' | 'dark'>(initialHostTheme);
   // Active deck. UniverSlide is keyed on snapshot.id — when Open .pptx
   // imports a new deck, the state update + key change forces React to
   // unmount + remount UniverSlide, which spins up a fresh Univer instance
@@ -855,6 +860,12 @@ export function App() {
       const live = getCurrentSnapshot(snapshot);
       const out: ISlideData = { ...live, title: fileName };
       const { blob, fileName: producedName } = await getPptxClient().export(out);
+      if (hostMode) {
+        const bytes = await blob.arrayBuffer();
+        window.parent.postMessage({ app: 'slides', v: 1, type: 'casual.save.notify', data: { bytes, fileName: producedName, reason: 'host' } }, hostOrigin, [bytes]);
+        setStatus(`Exported · ${(blob.size / 1024).toFixed(1)} KB`);
+        return;
+      }
       downloadBlob(blob, producedName);
       setStatus(`Saved · ${(blob.size / 1024).toFixed(1)} KB`);
       // Successful export → clean. Subsequent mutations re-dirty.
@@ -974,6 +985,52 @@ export function App() {
     // refreshes (de-dup on name+size means we don't duplicate the row).
     await importBuffer(buffer, name, /* persist */ true);
   }
+
+  useEffect(() => {
+    if (!hostMode) return;
+    document.documentElement.dataset.theme = hostTheme;
+    return () => {
+      delete document.documentElement.dataset.theme;
+    };
+  }, [hostMode, hostTheme]);
+
+  useEffect(() => {
+    if (!hostMode) return;
+    const post = (type: string, data?: unknown, transfer?: Transferable[]) => {
+      window.parent.postMessage({ app: 'slides', v: 1, type, data }, hostOrigin, transfer || []);
+    };
+    const onHostMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent || event.origin !== hostOrigin) return;
+      const message = event.data;
+      if (!message || message.app !== 'slides' || message.v !== 1) return;
+      if (message.type === 'casual.command.setTheme') {
+        setHostTheme(message.data?.theme === 'dark' ? 'dark' : 'light');
+        return;
+      }
+      if (message.type === 'casual.command.setLocale') {
+        const locale = typeof message.data?.locale === 'string' && message.data.locale.trim() ? message.data.locale.trim() : 'en';
+        document.documentElement.lang = locale;
+        void i18n.changeLanguage(locale);
+        return;
+      }
+      if (message.type === 'casual.load.response' && message.data?.ok && message.data.bytes instanceof ArrayBuffer) {
+        void importBuffer(message.data.bytes, message.data.fileName || fileName, false);
+      }
+      if (message.type === 'casual.save.result') {
+        setDirty(message.data?.ok !== true);
+        if (message.data?.ok === true) setStatus('Saved to server');
+      }
+      if (message.type === 'casual.command.save') void handleSavePptx();
+    };
+    window.addEventListener('message', onHostMessage);
+    post('casual.hello', { ready: true });
+    post('casual.load.request', { path: new URLSearchParams(window.location.search).get('path') || '' });
+    return () => window.removeEventListener('message', onHostMessage);
+  }, [hostMode, hostOrigin, fileName]);
+
+  useEffect(() => {
+    if (hostMode) window.parent.postMessage({ app: 'slides', v: 1, type: 'casual.dirty', data: { dirty } }, hostOrigin);
+  }, [hostMode, hostOrigin, dirty]);
 
   function handleFileNameChange(next: string) {
     const w = window as unknown as { univer?: Univer };

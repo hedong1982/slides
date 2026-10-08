@@ -49,6 +49,38 @@
   --cs-font: 'Inter', 'Segoe UI', Roboto, Arial, system-ui, -apple-system, sans-serif;
 }
 
+/* The Web Client owns the light/dark choice when Slides is embedded. Keep
+   the editor chrome on the same visual surface while the slide canvas keeps
+   the document's own page colors. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --cs-bg:        #181a1f;
+  --cs-stage:     #111318;
+  --cs-surface:   #202329;
+  --cs-surface-2: #252932;
+  --cs-text:      #e7e9ed;
+  --cs-text-mute: #b5bac4;
+  --cs-text-dim:  #a0a6b1;
+  --cs-border:    #3b414c;
+  --cs-border-2:  #303640;
+  --cs-hover:     #2c323c;
+  --cs-active:    #353c48;
+  --cs-accent:       #5eead4;
+  --cs-accent-dk:    #2dd4bf;
+  --cs-accent-bg:    #153b3a;
+  --cs-accent-bg-hv: #1d514d;
+  --cs-focus:        #5eead4;
+  --cs-error:        #ffb4ab;
+  --cs-error-bg:     #4a1f1b;
+  --cs-error-border: #7f2d26;
+  --cs-warn:         #fed7aa;
+  --cs-warn-bg:      #452a12;
+  --cs-warn-border:  #7c4a1b;
+  --cs-success:      #6ee7b7;
+  --cs-success-bg:   #12382c;
+  --cs-success-border:#166534;
+}
+
 * { box-sizing: border-box; }
 
 html, body, #root {
